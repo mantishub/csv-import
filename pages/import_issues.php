@@ -297,7 +297,7 @@ foreach( $t_file_content as $t_file_row ) {
 
       			# Have to be different
       			if( $t_bug_id && $t_value == custom_field_get_value( $t_id, $t_bug_id) ) {
-      				continue;
+      				continue 2;
       			}
 
       			$detectChanges = true;

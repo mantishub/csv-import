@@ -1,6 +1,8 @@
 <?php
 # Mantis - a php based bugtracking system
 
+use Mantis\Exceptions\ClientException;
+
 require_once( 'core.php' );
 $t_core_path = config_get( 'core_path' );
 require_once( $t_core_path . 'category_api.php' );
@@ -61,7 +63,7 @@ if( file_exists( $f_import_file ) ) {
 
 # Check given parameters - Columns
 if( count( $f_columns ) <= 0 ) {
-	trigger_error( ERROR_EMPTY_FIELD, ERROR );
+	throw new ClientException( 'No columns selected', ERROR_EMPTY_FIELD );
 }
 
 # ignore_column have to be ... ignored

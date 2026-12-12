@@ -108,8 +108,8 @@ function read_csv_file( $p_filename ) {
 
 	$t_file_raw_content = file_get_contents( $p_filename );
 
-	# Convert special chars to html entities
-	$t_file_content = mb_convert_encoding($t_file_raw_content, 'HTML-ENTITIES', "UTF-8");
+	# Convert special chars to numeric HTML entities
+	$t_file_content = mb_encode_numericentity( $t_file_raw_content, array( 0x80, 0x10FFFF, 0, ~0 ), 'UTF-8' );
 
 	preg_match_all($t_regexp, $t_file_content, $t_file_rows);
 	return $t_file_rows[1];

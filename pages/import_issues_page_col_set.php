@@ -118,7 +118,7 @@
      <div class="widget-box widget-color-blue2">
         <div class="widget-header widget-header-small">
            <h4 class="widget-title lighter">
-              <?php echo $f_import_file['name'] ?>
+              <?php echo string_display_line( $f_import_file['name'] ) ?>
            </h4>
         </div>
         <div class="widget-body">
@@ -189,6 +189,7 @@
    <div class="space-10"></div>
    <div id="config-div" class="form-container">
       <form method="post" enctype="multipart/form-data" action="<?php echo $import_it ?>">
+         <?php echo form_security_field( 'plugin_Csv_import_import_issues' ) ?>
          <div class="widget-box widget-color-blue2">
             <div class="widget-header widget-header-small">
                <h4 class="widget-title lighter">
@@ -260,9 +261,9 @@
 			<input type="hidden" name="cb_skip_first_line" value="<?php echo $t_skip_first ?>" />
 			<input type="hidden" name="cb_skip_blank_lines" value="<?php echo $t_trim_rows ?>" />
 			<input type="hidden" name="cb_trim_blank_cols" value="<?php echo $t_trim_columns ?>" />
-			<input type="hidden" name="edt_cell_separator" value="<?php echo $t_separator ?>" />
+			<input type="hidden" name="edt_cell_separator" value="<?php echo string_attribute( $t_separator ) ?>" />
 			<input type="hidden" name="cb_create_unknown_cats" value="<?php echo $t_create_unknown_cats ?>" />
-			<input type="hidden" name="import_file" value="<?php echo $t_file_name ?>" />
+			<input type="hidden" name="import_file" value="<?php echo string_attribute( $t_file_name ) ?>" />
 </fieldset>
                         </table>
                      </div>

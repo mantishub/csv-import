@@ -10,6 +10,7 @@ require_once( $t_core_path . 'database_api.php' );
 require_once( $t_core_path . 'user_api.php' );
 require_once( $t_core_path . 'bug_api.php' );
 access_ensure_project_level( config_get( 'manage_site_threshold' ) );
+form_security_validate( 'plugin_Csv_import_import_issues' );
 require_once( dirname( __FILE__ ) . DIRECTORY_SEPARATOR . 'import_issues_inc.php' );
 
 # Check a project is selected
@@ -53,13 +54,16 @@ foreach($t_linked_ids as $cf_id) {
 }
 
 # Check given parameters - File
-$t_file_content = array();
-if( file_exists( $f_import_file ) ) {
-	$t_file_content = read_csv_file( $f_import_file );
-} else {
-	error_parameters( plugin_lang_get( 'error_file_not_found' ) );
-	plugin_error( 'ERROR_FILE_FORMAT', ERROR );
+# Only read files inside the upload temp folder, where the mapping step saved the upload.
+$t_upload_tmp_dir = ini_get( 'upload_tmp_dir' );
+$t_temp_dir = realpath( is_blank( $t_upload_tmp_dir ) ? sys_get_temp_dir() : $t_upload_tmp_dir );
+$t_import_file = realpath( $f_import_file );
+if( $t_temp_dir === false
+	|| $t_import_file === false
+	|| stripos( $t_import_file, $t_temp_dir . DIRECTORY_SEPARATOR ) !== 0 ) {
+	throw new ClientException( 'Invalid import file path', ERROR_ACCESS_DENIED );
 }
+$t_file_content = read_csv_file( $t_import_file );
 
 # Check given parameters - Columns
 if( count( $f_columns ) <= 0 ) {
@@ -376,6 +380,8 @@ foreach( $t_file_content as $t_file_row ) {
    	}
 	}
 }
+
+form_security_purge( 'plugin_Csv_import_import_issues' );
 
 if( $t_failure_count == 0 ) {
 	$t_redirect_url = 'view_all_bug_page.php';

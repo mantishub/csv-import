@@ -16,6 +16,7 @@ $t_import_issues_threshold = plugin_config_get( 'import_issues_threshold' );
 	<div class="space-10"></div>
 	<div id="config-div" class="form-container">
 		<form id="config-form" method="post" action="<?php echo plugin_page( 'config_edit' ) ?>">
+			<?php echo form_security_field( 'plugin_Csv_import_config_edit' ) ?>
 			<div class="widget-box widget-color-blue2">
 				<div class="widget-header widget-header-small">
 					<h4 class="widget-title lighter">

@@ -1,7 +1,9 @@
 <?php
 	# Mantis - a php based bugtracking system
 	require_once( 'core.php' );
+	require_api( 'session_api.php' );
 	access_ensure_project_level( plugin_config_get( 'import_issues_threshold' ) );
+	form_security_validate( 'plugin_Csv_import_upload' );
 
 	layout_page_header( plugin_lang_get( 'manage_issues' ) );
 	layout_page_begin( __FILE__ );
@@ -108,7 +110,17 @@
 
 	# Move file
 	$t_file_name = tempnam( dirname($f_import_file['tmp_name']), 'tmp' );
-	move_uploaded_file( $f_import_file['tmp_name'], $t_file_name );
+	if( $t_file_name === false || !move_uploaded_file( $f_import_file['tmp_name'], $t_file_name ) ) {
+		if( $t_file_name !== false && file_exists( $t_file_name ) ) {
+			@unlink( $t_file_name );
+		}
+		plugin_error( 'ERROR_FILE_UPLOAD', ERROR );
+	}
+
+	$t_import_token = bin2hex( random_bytes( 16 ) );
+	session_set( 'plugin_Csv_import_file_' . $t_import_token, $t_file_name );
+
+	form_security_purge( 'plugin_Csv_import_upload' );
 ?>
 
 <!-- Set fields form -->
@@ -263,7 +275,7 @@
 			<input type="hidden" name="cb_trim_blank_cols" value="<?php echo $t_trim_columns ?>" />
 			<input type="hidden" name="edt_cell_separator" value="<?php echo string_attribute( $t_separator ) ?>" />
 			<input type="hidden" name="cb_create_unknown_cats" value="<?php echo $t_create_unknown_cats ?>" />
-			<input type="hidden" name="import_file" value="<?php echo string_attribute( $t_file_name ) ?>" />
+			<input type="hidden" name="import_token" value="<?php echo string_attribute( $t_import_token ) ?>" />
 </fieldset>
                         </table>
                      </div>

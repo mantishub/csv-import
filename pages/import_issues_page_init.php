@@ -20,6 +20,7 @@ config_get( 'max_file_size' ) );
    <div class="space-10"></div>
    <div id="config-div" class="form-container">
       <form method="post" enctype="multipart/form-data" action="<?php echo $import_page ?>">
+         <?php echo form_security_field( 'plugin_Csv_import_upload' ) ?>
          <div class="widget-box widget-color-blue2">
             <div class="widget-header widget-header-small">
                <h4 class="widget-title lighter">

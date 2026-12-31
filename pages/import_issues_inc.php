@@ -88,9 +88,9 @@ function print_all_fields_option_list( $p_selected ) {
 	global $g_all_fields;
 	foreach( $g_all_fields as $t_element => $t_translated )
 	{
-		echo "<option value=\"$t_element\"";
+		echo '<option value="' . string_attribute( $t_element ) . '"';
 		check_selected( $t_element, $p_selected );
-		echo ">" . $t_translated . "</option>";
+		echo '>' . string_display_line( $t_translated ) . '</option>';
 	}
 }
 
@@ -117,9 +117,18 @@ function read_csv_file( $p_filename ) {
 
 # --------------------
 function read_csv_row( $p_file_row, $p_separator ) {
-	$t_regexp = '/\G(?:\A|\\' . $p_separator . ')([^"\\' . $p_separator . ']+|(?:"[^"]*")*)/sm';
+	if( !is_string( $p_separator ) || strlen( $p_separator ) !== 1 ) {
+		throw new \Mantis\Exceptions\ClientException(
+			'Invalid CSV separator',
+			ERROR_INVALID_FIELD_VALUE,
+			array( plugin_lang_get( 'file_format_col_spacer' ) )
+		);
+	}
 
-	preg_match_all($t_regexp, $p_file_row, $t_row_element);
+	$t_q_sep = preg_quote( $p_separator, '/' );
+	$t_regexp = '/\G(?:\A|' . $t_q_sep . ')([^"' . $t_q_sep . ']+|(?:"[^"]*")*)/sm';
+
+	preg_match_all( $t_regexp, $p_file_row, $t_row_element );
 
 	# Return result
 	return array_map( 'csv_string_unescape', $t_row_element[1] );
@@ -247,6 +256,10 @@ function get_user_column_value( $p_name, $p_row, $p_default ) {
 		}
 	}
 
+	if( !access_has_global_level( config_get( 'manage_user_threshold' ) ) ) {
+		return $p_default;
+	}
+
 	if ( strstr( $t_username, '@' ) === false ) {
 		# User name can contain invalid email characters, example spaces.
 		# Since this is an invalid email address anyway and user is not enabled, use md5.
@@ -255,7 +268,7 @@ function get_user_column_value( $p_name, $p_row, $p_default ) {
 		$t_email = $t_username;
 	}
 
-	$t_password = time() . rand( 1, 10000 );
+	$t_password = auth_generate_random_password();
 
 	if( user_create(
 			$t_username,

@@ -7,11 +7,44 @@ require_once( 'core.php' );
 $t_core_path = config_get( 'core_path' );
 require_once( $t_core_path . 'category_api.php' );
 require_once( $t_core_path . 'database_api.php' );
+require_once( $t_core_path . 'session_api.php' );
 require_once( $t_core_path . 'user_api.php' );
 require_once( $t_core_path . 'bug_api.php' );
-access_ensure_project_level( config_get( 'manage_site_threshold' ) );
+access_ensure_project_level( plugin_config_get( 'import_issues_threshold' ) );
 form_security_validate( 'plugin_Csv_import_import_issues' );
 require_once( dirname( __FILE__ ) . DIRECTORY_SEPARATOR . 'import_issues_inc.php' );
+
+# Resolve and consume the uploaded temp file token early so cleanup always runs.
+$f_import_token = gpc_get_string( 'import_token' );
+if( !preg_match( '/^[0-9a-f]{32}$/', $f_import_token ) ) {
+	throw new ClientException( 'Invalid import token', ERROR_ACCESS_DENIED );
+}
+
+$t_session_key = 'plugin_Csv_import_file_' . $f_import_token;
+$t_session_import_file = session_get( $t_session_key, null );
+session_delete( $t_session_key );
+
+if( empty( $t_session_import_file ) || !is_string( $t_session_import_file ) ) {
+	throw new ClientException( 'Invalid import token', ERROR_ACCESS_DENIED );
+}
+
+# Defense-in-depth: only read files inside the upload temp folder.
+$t_upload_tmp_dir = ini_get( 'upload_tmp_dir' );
+$t_temp_dir = realpath( is_blank( $t_upload_tmp_dir ) ? sys_get_temp_dir() : $t_upload_tmp_dir );
+$t_import_file = realpath( $t_session_import_file );
+if( $t_temp_dir === false
+	|| $t_import_file === false
+	|| stripos( $t_import_file, $t_temp_dir . DIRECTORY_SEPARATOR ) !== 0 ) {
+	throw new ClientException( 'Invalid import file path', ERROR_ACCESS_DENIED );
+}
+
+try {
+	$t_file_content = read_csv_file( $t_import_file );
+} finally {
+	if( is_file( $t_import_file ) ) {
+		@unlink( $t_import_file );
+	}
+}
 
 # Check a project is selected
 $g_project_id = helper_get_current_project();
@@ -21,7 +54,6 @@ if( $g_project_id == ALL_PROJECTS ) {
 
 # Get submitted data
 $f_create_unknown_cats = gpc_get_bool( 'cb_create_unknown_cats' );
-$f_import_file = gpc_get_string( 'import_file' );
 $f_columns = gpc_get_string_array( 'columns' );
 $f_skip_first = gpc_get_bool( 'cb_skip_first_line' );
 $f_separator = gpc_get_string('edt_cell_separator');
@@ -52,18 +84,6 @@ foreach($t_linked_ids as $cf_id) {
 		$f_keys[$t_custom_col_name] = $cf_id;
 	}
 }
-
-# Check given parameters - File
-# Only read files inside the upload temp folder, where the mapping step saved the upload.
-$t_upload_tmp_dir = ini_get( 'upload_tmp_dir' );
-$t_temp_dir = realpath( is_blank( $t_upload_tmp_dir ) ? sys_get_temp_dir() : $t_upload_tmp_dir );
-$t_import_file = realpath( $f_import_file );
-if( $t_temp_dir === false
-	|| $t_import_file === false
-	|| stripos( $t_import_file, $t_temp_dir . DIRECTORY_SEPARATOR ) !== 0 ) {
-	throw new ClientException( 'Invalid import file path', ERROR_ACCESS_DENIED );
-}
-$t_file_content = read_csv_file( $t_import_file );
 
 # Check given parameters - Columns
 if( count( $f_columns ) <= 0 ) {
@@ -170,8 +190,9 @@ foreach( $t_file_content as $t_file_row ) {
 					}
 
 					$t_failure_count++;
-					$t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_keys' ), implode('/', $t_values_for_error),
-																										implode('/', $t_bugs_id)) . '<br />';
+					$t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_keys' ),
+						string_display_line( implode( '/', $t_values_for_error ) ),
+						string_display_line( implode( '/', $t_bugs_id ) ) ) . '<br />';
 					continue 3;
 			}
 
@@ -203,13 +224,13 @@ foreach( $t_file_content as $t_file_row ) {
 	   # If existing bug
 		if( !bug_exists( $t_bug_id ) ) {
 			$t_failure_count++;
-			$t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_bug_not_exist' ), $t_bug_id) . '<br />';
+			$t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_bug_not_exist' ), string_display_line( (string)$t_bug_id ) ) . '<br />';
 			continue;
 		}
 		$t_bug_data = bug_get( $t_bug_id, true );
 		if( $t_bug_data->project_id != $g_project_id ) {
 			$t_failure_count++;
-			$t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_bug_bad_project' ), $t_bug_id) . '<br />';
+			$t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_bug_bad_project' ), string_display_line( (string)$t_bug_id ) ) . '<br />';
 			continue;
 		}
 	}
@@ -362,9 +383,10 @@ foreach( $t_file_content as $t_file_row ) {
       		bug_update_date( $t_bug_id );
       	}
       	else {
+      	   $t_cf_def = custom_field_get_definition( $t_id );
       	   $t_failure_count++;
       	   $t_error_messages .= sprintf( $lineNumber . ' : ' . plugin_lang_get( 'error_custom_field' ),
-      	                                                   $t_def['name'], $t_bug_data->summary) . '<br />';
+      	                                                   string_display_line( $t_cf_def['name'] ), string_display_line( $t_bug_data->summary ) ) . '<br />';
             continue;
       	}
    	}
